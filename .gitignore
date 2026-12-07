@@ -19,6 +19,10 @@ Thumbs.db
 
 # Generated artifacts (reproducible via the pipeline scripts)
 vqa_lstm_baseline/cache/
+vqa_lstm_baseline/cache_*/
+vqa_lstm_baseline/runs/
+vqa_cnn_lstm_baseline/cache/
+vqa_cnn_lstm_baseline/runs/
 *.npz
 *.pt
 

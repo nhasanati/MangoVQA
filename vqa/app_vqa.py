@@ -36,8 +36,6 @@ def run_ui():
 
     st.set_page_config(page_title="MangoVQA — Tanya Jawab Mutu Mangga", layout="centered")
     st.title("🥭 MangoVQA — Tanya Jawab Mutu Mangga")
-    st.caption("YOLOv11n train16 + template answering (grading SNI 3164:2024). "
-               "Setelan inferensi = main5.py (imgsz 480).")
 
     @st.cache_resource
     def load_engine():

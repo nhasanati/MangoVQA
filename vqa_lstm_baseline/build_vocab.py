@@ -3,16 +3,21 @@ Bangun 3 kamus untuk baseline, HANYA dari split TRAIN (hindari kebocoran):
 
   1. word2idx  : kata pertanyaan -> indeks   (untuk embedding + LSTM)
   2. oe2idx    : jawaban open_ended -> indeks (kepala SOFTMAX)
-  3. ml2idx    : label multi_label kanonik -> indeks (kepala SIGMOID)
+  3. ml2idx    : label multi_label (string utuh) -> indeks (kepala SIGMOID)
 
 Catatan desain (penting untuk paper):
   * Kepala open_ended memakai SEMUA jawaban open_ended yang muncul di train,
     TERMASUK angka hitungan. Baseline neural memperlakukan counting sebagai
     klasifikasi kelas-yang-pernah-dilihat -> ini keterbatasan bawaan yang justru
     ingin kita tunjukkan vs metode template (yang menghitung langsung dari YOLO).
-  * Label multi_label dikanonikkan dengan split(':')[0] (buang bagian ":N" pada
-    grade_breakdown/color_breakdown) sehingga kepala sigmoid belajar KEANGGOTAAN
-    label, bukan menghafal pasangan label:jumlah yang jarang.
+  * Label multi_label memakai STRING UTUH (revisi 23 Sep 2026, dataset 22 tipe),
+    mis. "Class 1:3" (breakdown) dan "Extra Class:Kuning" (grade_color_global).
+    Ini cara VQA neural klasik (jawaban = kosakata tertutup) dan membuat baseline
+    dinilai dengan gold & metrik yang SAMA PERSIS dengan template. Konsekuensinya
+    (sengaja ditunjukkan): pasangan "Label:N" yang tak pernah muncul di train
+    tidak mungkin dijawab — sama dengan keterbatasan counting di kepala OE.
+  * Kepala dipilih per question_type (cfg.head_of), bukan per answer_type gold:
+    object_color selalu lewat kepala ML agar jumlah warna tidak bocor.
 
 Jalankan:  python build_vocab.py
 """
@@ -44,11 +49,11 @@ def build(lang=cfg.LANG):
     for x in data:
         for tok in tokenize(x["question"]):
             words.add(tok)
-        if x["answer_type"] == "open_ended":
+        if cfg.head_of(x["question_type"]) == "oe":
             oe.add(str(x["answer"]))
         else:
             for a in x["answers"]:
-                ml.add(a.split(":")[0])          # kanonik: buang ":N"
+                ml.add(a)                        # string utuh
 
     word2idx = {PAD: 0, UNK: 1}
     for w in sorted(words):

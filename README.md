@@ -9,8 +9,8 @@ answers questions about mango **grade** (SNI quality classes), **colour**,
 questions.
 
 Answers are produced by a **rule-based template engine** over the detector
-output (no manual answer annotation), and a **YOLO + LSTM learned baseline** is
-provided for comparison.
+output (no manual answer annotation). Two learned baselines, **YOLO + LSTM** and
+**CNN + LSTM**, are provided for comparison.
 
 ## Repository layout
 
@@ -24,12 +24,21 @@ vqa/                     Main framework (template / rule-based)
   eval_vqa.py            Evaluation (decoupled Track A / B / C)
   vqa_engine.py          Inference engine
   app_vqa.py             Streamlit demo app
+  app_vqa_i18n.py        Streamlit demo app, fully bilingual interface (ID / EN)
+  main.py                Streamlit app: image / camera / video-frame input + HSV mask view
+  extra_analysis.py      Error propagation, bootstrap CI, latency, split balance
 
 vqa_lstm_baseline/       Learned baseline (YOLO visual features + LSTM question encoder)
   extract_features.py    Precompute frozen YOLO visual features
   build_vocab.py         Build question / answer vocabularies (train only)
   model.py, train.py     LSTM VQA model + training loop
   evaluate.py            Fair comparison vs the template engine
+  significance.py        McNemar + image-level bootstrap vs the template engine
+  app_compare.py         Streamlit app: template vs LSTM side by side
+
+vqa_cnn_lstm_baseline/   Learned baseline 2 (ImageNet ResNet features + the same LSTM)
+  extract_cnn_features.py  Precompute frozen CNN features (full image + mango crop)
+  cnn_train.py, cnn_evaluate.py, cnn_analysis.py
 ```
 
 ## Quality grades (SNI)
@@ -140,6 +149,11 @@ python vqa_lstm_baseline/extract_features.py
 python vqa_lstm_baseline/build_vocab.py
 python vqa_lstm_baseline/train.py
 python vqa_lstm_baseline/evaluate.py       # writes the comparison table
+
+# CNN + LSTM (run build_vocab.py above first)
+python vqa_cnn_lstm_baseline/extract_cnn_features.py --variant resnet50_frozen
+python vqa_cnn_lstm_baseline/cnn_train.py --variant resnet50_frozen --seed 42
+python vqa_cnn_lstm_baseline/cnn_evaluate.py --variant resnet50_frozen
 ```
 
 ## Notes

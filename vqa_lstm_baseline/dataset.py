@@ -3,14 +3,14 @@ Dataset PyTorch untuk baseline: menggabungkan gold QA + fitur visual ter-cache.
 
 Tiap item:
   q_idx    : LongTensor indeks kata pertanyaan (panjang variabel -> di-pad di collate)
-  visual   : FloatTensor[33] fitur visual (dari cache)
-  atype    : 0 = open_ended, 1 = multi_label
+  visual   : FloatTensor[69] fitur visual (dari cache)
+  atype    : kepala yang dipakai: 0 = OE (softmax), 1 = ML (sigmoid) — dari cfg.head_of(qtype)
   t_oe     : indeks jawaban open_ended (int)   -> dipakai bila atype==0
-  t_ml     : multi-hot[12] label multi_label   -> dipakai bila atype==1
+  t_ml     : multi-hot[n_ml] label (string utuh) -> dipakai bila atype==1
   qid,qtype: untuk evaluasi/pengelompokan
 
 Sampel train dengan keep=False (objek lokal tak tercocok deteksi) DIBUANG.
-Label multi_label dikanonikkan (split(':')[0]) -> konsisten dengan ml2idx.
+Label multi_label memakai string utuh (mis. "Class 1:3") -> konsisten dengan ml2idx.
 """
 
 import json
@@ -49,7 +49,7 @@ class VQADataset(Dataset):
             self.items.append({
                 "qid": qid,
                 "qtype": s["question_type"],
-                "atype": s["answer_type"],
+                "head": cfg.head_of(s["question_type"]),
                 "q_idx": self._encode_q(s["question"]),
                 "visual": feats[row],
                 "t_oe": self._encode_oe(s),
@@ -61,15 +61,15 @@ class VQADataset(Dataset):
         return [self.word2idx.get(t, unk) for t in tokenize(text)] or [unk]
 
     def _encode_oe(self, s):
-        if s["answer_type"] != "open_ended":
+        if cfg.head_of(s["question_type"]) != "oe":
             return 0
         return self.oe2idx.get(str(s["answer"]), 0)   # 0 = <UNK>
 
     def _encode_ml(self, s):
         vec = np.zeros(self.n_ml, dtype=np.float32)
-        if s["answer_type"] == "multi_label":
+        if cfg.head_of(s["question_type"]) == "ml":
             for a in s["answers"]:
-                idx = self.ml2idx.get(a.split(":")[0])
+                idx = self.ml2idx.get(a)
                 if idx is not None:
                     vec[idx] = 1.0
         return vec
@@ -82,7 +82,7 @@ class VQADataset(Dataset):
         return {
             "q_idx": torch.tensor(it["q_idx"], dtype=torch.long),
             "visual": torch.tensor(it["visual"], dtype=torch.float32),
-            "atype": 0 if it["atype"] == "open_ended" else 1,
+            "atype": 0 if it["head"] == "oe" else 1,
             "t_oe": it["t_oe"],
             "t_ml": torch.tensor(it["t_ml"], dtype=torch.float32),
             "qid": it["qid"],

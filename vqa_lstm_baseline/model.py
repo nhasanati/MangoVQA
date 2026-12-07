@@ -3,12 +3,12 @@ Model baseline VQA YOLO+LSTM.
 
   pertanyaan --emb--> LSTM --------\
                                     concat --> trunk(FC+ReLU+Dropout) --> kepala OE (softmax)
-  fitur visual (33) --proj--------/                                   \-> kepala ML (sigmoid)
+  fitur visual (69) --proj--------/                                   \-> kepala ML (sigmoid)
 
   * YOLO tidak ada di sini (fiturnya sudah di-precompute & di-cache).
   * Kepala OE  : Linear -> logit atas |oe2idx| kelas  (loss: CrossEntropy).
   * Kepala ML  : Linear -> logit atas |ml2idx| label  (loss: BCEWithLogits).
-  * Routing kepala ditentukan answer_type saat menghitung loss (loss masking),
+  * Routing kepala ditentukan question_type (cfg.head_of) saat menghitung loss,
     BUKAN diprediksi model — lihat train.py / evaluate.py.
 """
 
@@ -28,7 +28,9 @@ class VQALSTM(nn.Module):
         self.vproj = nn.Sequential(
             nn.Linear(cfg.VISUAL_DIM, cfg.LSTM_HID), nn.ReLU(),
         )
-        fused = cfg.LSTM_HID + cfg.LSTM_HID          # concat(q_vec, v_vec)
+        self.fusion = cfg.FUSION
+        n_parts = 3 if self.fusion == "concat_mul" else 2
+        fused = n_parts * cfg.LSTM_HID               # concat(q, v[, q*v])
         self.trunk = nn.Sequential(
             nn.Linear(fused, cfg.FUSION_HID), nn.ReLU(), nn.Dropout(cfg.DROPOUT),
             nn.Linear(cfg.FUSION_HID, cfg.FUSION_HID), nn.ReLU(), nn.Dropout(cfg.DROPOUT),
@@ -46,6 +48,9 @@ class VQALSTM(nn.Module):
     def forward(self, q_idx, q_len, visual):
         q_vec = self.encode_question(q_idx, q_len)       # (B, H)
         v_vec = self.vproj(visual)                       # (B, H)
-        fused = torch.cat([q_vec, v_vec], dim=1)         # concat
+        parts = [q_vec, v_vec]
+        if self.fusion == "concat_mul":
+            parts.append(q_vec * v_vec)                  # interaksi perkalian
+        fused = torch.cat(parts, dim=1)
         z = self.trunk(fused)
         return self.head_oe(z), self.head_ml(z)          # logits OE, logits ML

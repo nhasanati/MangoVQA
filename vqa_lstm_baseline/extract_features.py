@@ -4,7 +4,7 @@ Precompute fitur visual dari deteksi YOLO train16 -> cache/feat_{split}_{lang}.n
 YOLO dibekukan, jadi fitur dihitung SEKALI lalu dipakai ulang tiap epoch
 (kalau tidak, YOLO jalan ribuan kali sia-sia).
 
-Fitur = vektor 33-dim (lihat cfg): concat(GLOBAL 17, LOKAL 16).
+Fitur = vektor 69-dim (lihat cfg): concat(GLOBAL 53, LOKAL 16).
   * pertanyaan global : bagian lokal = nol.
   * pertanyaan lokal  : objek gold dicocokkan ke box prediksi via IoU>=MATCH_IOU.
         - train : jika tak cocok -> sampel di-SKIP (keep=False) agar sinyal bersih.
@@ -137,6 +137,13 @@ def global_vec(boxes):
         if b["cls"] in cfg.GRADE_IDS:
             side = 0 if b["xc"] < cfg.SIDE_SPLIT else 1     # 0=kiri, 1=kanan
             v[off + side * len(cfg.GRADE_IDS) + cfg.GRADE_IDS.index(b["cls"])] += 1
+    off += 2 * len(cfg.GRADE_IDS)
+    # hitungan gabungan grade×warna (4×7) — untuk grade_color_global
+    for b in boxes:
+        c = b.get("color", "unknown")
+        if b["cls"] in cfg.GRADE_IDS and c in cfg.COLOR_IDS:
+            v[off + cfg.GRADE_IDS.index(b["cls"]) * len(cfg.COLOR_IDS)
+              + cfg.COLOR_IDS.index(c)] += 1
     return v
 
 
